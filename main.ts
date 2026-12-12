@@ -1,21 +1,22 @@
-// Entry program: hand the grader a copy of game/ and screenshots/ plus their dossier.
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Lumen Maze hand-in: stage the playable game and its screenshots, then
+// describe them for the judge with the vendored dossier builder.
+import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { buildDossier } from './vendor/makefun-game.ts';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-mkdirSync(out, { recursive: true });
-for (const part of ['game', 'screenshots']) {
-  cpSync(join(here, part), join(out, part), { recursive: true });
+const root = new URL('.', import.meta.url);
+const stage = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+await mkdir(stage, { recursive: true });
+for (const folder of ['game', 'screenshots']) {
+  await cp(new URL(folder, root), `${stage}/${folder}`, { recursive: true });
 }
-const dossier = buildDossier(out, {
-  text_max_bytes: 163840,
-  screenshots: { max: 4, max_bytes: 262144 },
+
+const dossier = buildDossier(stage, {
+  text_max_bytes: 160 * 1024,
+  screenshots: { max: 4, max_bytes: 256 * 1024 },
   game_max_files: 993,
-  game_max_bytes: 50331648,
+  game_max_bytes: 48 * 1024 * 1024,
   game_path_max_bytes: 1000,
 });
-writeFileSync(join(out, 'dossier.json'), dossier);
-console.log(`dossier.json written to ${out} (${dossier.length} bytes)`);
+await writeFile(`${stage}/dossier.json`, dossier);
+console.log(`Lumen Maze staged at ${stage}; dossier is ${dossier.length} bytes.`);
